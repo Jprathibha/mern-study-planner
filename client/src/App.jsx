@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useState } from "react";
+import { createTask, deleteTask, fetchStats, fetchTasks, updateTask } from "./api.js";
+import { Header } from "./components/Header.jsx";
+import { StatsBar } from "./components/StatsBar.jsx";
+import { TaskFilters } from "./components/TaskFilters.jsx";
+import { TaskCard } from "./components/TaskCard.jsx";
+import { TaskModal } from "./components/TaskModal.jsx";
+
+const DEFAULT_FILTERS = {
+  search: "",
+  category: "all",
+  status: "all",
+  priority: "all",
+  sort: "dueDate"
+};
+
+const EMPTY_STATS = {
+  total: 0,
+  completed: 0,
+  pending: 0,
+  overdue: 0,
+  dueToday: 0,
+  dueThisWeek: 0,
+  byCategory: []
+};
+
+export default function App() {
+  const [theme, setTheme] = useState(() =>
+    document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
+  );
+  const [tasks, setTasks] = useState([]);
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+
+  const loadData = useCallback(async (activeFilters) => {
+    setError("");
+    try {
+      const [taskList, summary] = await Promise.all([
+        fetchTasks(activeFilters),
+        fetchStats()
+      ]);
+      setTasks(taskList);
+      setStats(summary);
+    } catch (err) {
+      setError(
+        err.message ||
+          "Could not reach the API. Make sure the Express server and MongoDB are running."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      loadData(filters);
+    }, filters.search ? 200 : 0);
+    return () => window.clearTimeout(timer);
+  }, [filters, loadData]);
+
+  const handleToggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    if (next === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    try {
+      localStorage.setItem("studyflow-theme", next);
+    } catch {}
+  };
+
+  const handleFilterChange = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleResetFilters = () => {
+    setFilters(DEFAULT_FILTERS);
+  };
+
+  const openCreateModal = () => {
+    setEditingTask(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (task) => {
+    setEditingTask(task);
+    setModalOpen(true);
+  };
+
+  const handleSaveTask = async (payload) => {
+    if (editingTask) {
+      await updateTask(editingTask._id, payload);
+    } else {
+      await createTask(payload);
+    }
+    await loadData(filters);
+  };
+
+  const handleToggleComplete = async (task) => {
+    try {
+      await updateTask(task._id, { completed: !task.completed });
+      await loadData(filters);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDeleteTask = async (task) => {
+    if (!window.confirm(`Delete "${task.title}"?`)) return;
+    try {
+      await deleteTask(task._id);
+      await loadData(filters);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <Header
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onNewTask={openCreateModal}
+      />
+
+      <main className="container main-content">
+        <div className="page-intro">
+          <h2>Stay ahead of every <em>deadline</em>.</h2>
+          <p>Organize assignments, labs, exams, and readings with MongoDB persistence.</p>
+        </div>
+
+        <StatsBar stats={stats} />
+
+        <TaskFilters
+          filters={filters}
+          onChange={handleFilterChange}
+          onReset={handleResetFilters}
+        />
+
+        {error && (
+          <div className="alert alert-error" role="alert">
+            <span>{error}</span>
+            <button type="button" className="btn-ghost" onClick={() => loadData(filters)}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="empty-state">Loading tasks...</div>
+        ) : tasks.length === 0 ? (
+          <div className="empty-state">
+            <h3>No matching tasks yet</h3>
+            <p>
+              {stats.total === 0
+                ? "Add your first assignment, exam, or lab to get started."
+                : "Try adjusting your search or filter selections."}
+            </p>
+            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              Add a Task
+            </button>
+          </div>
+        ) : (
+          <section className="tasks-grid" aria-label="Task list">
+            {tasks.map((task) => (
+              <TaskCard
+                key={task._id}
+                task={task}
+                onToggleComplete={handleToggleComplete}
+                onEdit={openEditModal}
+                onDelete={handleDeleteTask}
+              />
+            ))}
+          </section>
+        )}
+      </main>
+
+      <footer className="site-footer">
+        <div className="container">
+          StudyFlow · Built with MongoDB, Express, React &amp; Node.js
+        </div>
+      </footer>
+
+      <TaskModal
+        open={modalOpen}
+        initialTask={editingTask}
+        onClose={() => setModalOpen(false)}
+        onSave={handleSaveTask}
+      />
+    </div>
+  );
+}

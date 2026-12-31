@@ -1,0 +1,38 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import { connectDB } from "./config/db.js";
+import tasksRouter from "./routes/tasks.js";
+import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+
+app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(express.json({ limit: "100kb" }));
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.use("/api/tasks", tasksRouter);
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+async function start() {
+  try {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(`Study Planner API running on http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("Failed to start server:", err.message);
+    console.error(
+      "Tip: Start your local MongoDB service or update MONGODB_URI in server/.env with your MongoDB Atlas URI."
+    );
+    process.exit(1);
+  }
+}
+
+start();
