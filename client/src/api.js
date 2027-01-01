@@ -38,10 +38,17 @@ async function request(path, options = {}, { skipAuthRedirect = false } = {}) {
     headers
   });
 
-  const data = await res.json().catch(() => ({}));
+  const contentType = res.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  const data = isJson ? await res.json().catch(() => ({})) : {};
   if (!res.ok) {
     if (res.status === 401 && !skipAuthRedirect && onUnauthorizedHandler) {
       onUnauthorizedHandler();
+    }
+    if (!isJson && res.status >= 500) {
+      throw new Error(
+        "Cannot reach the backend server (port 5000). Start it with: npm run dev:server"
+      );
     }
     throw new Error(data.message || `Request failed (${res.status})`);
   }
