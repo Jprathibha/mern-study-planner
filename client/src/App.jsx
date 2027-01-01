@@ -23,8 +23,21 @@ import { AnalyticsView } from "./components/AnalyticsView.jsx";
 import { RemindersPanel } from "./components/RemindersPanel.jsx";
 import { AuthScreen } from "./components/AuthScreen.jsx";
 import { ProfileModal } from "./components/ProfileModal.jsx";
+import { BackgroundPicker } from "./components/BackgroundPicker.jsx";
 
 const NOTIF_STORAGE_KEY = "studyflow-last-notif-date";
+const BG_STORAGE_KEY = "studyflow-background";
+const DEFAULT_BG = { mode: "solid", customImage: "", blur: 2, dim: 35 };
+
+function loadBackground() {
+  try {
+    const raw = localStorage.getItem(BG_STORAGE_KEY);
+    if (!raw) return DEFAULT_BG;
+    return { ...DEFAULT_BG, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_BG;
+  }
+}
 
 const DEFAULT_FILTERS = {
   search: "",
@@ -65,6 +78,8 @@ export default function App() {
   const [viewMode, setViewMode] = useState("list"); // "list" | "week" | "month"
   const [timerOpen, setTimerOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [bgSettings, setBgSettings] = useState(loadBackground);
   const [profileOpen, setProfileOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [notificationPermission, setNotificationPermission] = useState(() =>
@@ -157,6 +172,19 @@ export default function App() {
     }, filters.search ? 200 : 0);
     return () => window.clearTimeout(timer);
   }, [user, filters, loadData]);
+
+  const handleBackgroundChange = (nextBg) => {
+    setBgSettings(nextBg);
+    try {
+      localStorage.setItem(BG_STORAGE_KEY, JSON.stringify(nextBg));
+    } catch {
+      setError("Background image is too large for browser storage. Try a smaller image.");
+    }
+  };
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-bg", bgSettings.mode);
+  }, [bgSettings.mode]);
 
   const handleToggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -281,9 +309,28 @@ export default function App() {
     }
   };
 
+  const backgroundLayer =
+    bgSettings.mode === "custom" && bgSettings.customImage ? (
+      <div className="custom-bg-layer" aria-hidden="true">
+        <div
+          className="custom-bg-image"
+          style={{
+            backgroundImage: `url(${bgSettings.customImage})`,
+            filter: bgSettings.blur > 0 ? `blur(${bgSettings.blur}px)` : "none",
+            transform: bgSettings.blur > 0 ? "scale(1.06)" : "none"
+          }}
+        />
+        <div
+          className="custom-bg-tint"
+          style={{ opacity: bgSettings.dim / 100 }}
+        />
+      </div>
+    ) : null;
+
   if (authChecking) {
     return (
       <div className="auth-shell">
+        {backgroundLayer}
         <div className="empty-state">Checking your session...</div>
       </div>
     );
@@ -291,16 +338,20 @@ export default function App() {
 
   if (!user) {
     return (
-      <AuthScreen
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        onAuthenticated={handleAuthenticated}
-      />
+      <>
+        {backgroundLayer}
+        <AuthScreen
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onAuthenticated={handleAuthenticated}
+        />
+      </>
     );
   }
 
   return (
     <div className="app-shell">
+      {backgroundLayer}
       <Header
         theme={theme}
         onToggleTheme={handleToggleTheme}
@@ -309,18 +360,27 @@ export default function App() {
         timerStatus={timerStatus}
         onToggleTimer={() => {
           setRemindersOpen(false);
+          setBgPickerOpen(false);
           setTimerOpen((prev) => !prev);
         }}
         remindersOpen={remindersOpen}
         reminderCount={urgentTasks.length}
         onToggleReminders={() => {
           setTimerOpen(false);
+          setBgPickerOpen(false);
           setRemindersOpen((prev) => !prev);
+        }}
+        bgPickerOpen={bgPickerOpen}
+        onToggleBgPicker={() => {
+          setTimerOpen(false);
+          setRemindersOpen(false);
+          setBgPickerOpen((prev) => !prev);
         }}
         user={user}
         onOpenProfile={() => {
           setTimerOpen(false);
           setRemindersOpen(false);
+          setBgPickerOpen(false);
           setProfileOpen(true);
         }}
       />
@@ -339,6 +399,13 @@ export default function App() {
         notificationPermission={notificationPermission}
         onRequestPermission={handleRequestNotificationPermission}
         onEditTask={openEditModal}
+      />
+
+      <BackgroundPicker
+        open={bgPickerOpen}
+        onClose={() => setBgPickerOpen(false)}
+        value={bgSettings}
+        onChange={handleBackgroundChange}
       />
 
       {toast && (
