@@ -329,10 +329,12 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="auth-shell">
+      <>
         {backgroundLayer}
-        <div className="empty-state">Checking your session...</div>
-      </div>
+        <div className="auth-shell">
+          <div className="empty-state">Checking your session...</div>
+        </div>
+      </>
     );
   }
 
@@ -350,8 +352,9 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <>
       {backgroundLayer}
+      <div className="app-shell">
       <Header
         theme={theme}
         onToggleTheme={handleToggleTheme}
@@ -527,6 +530,7 @@ export default function App() {
         onSave={handleSaveProfile}
         onLogout={handleLogout}
       />
-    </div>
+      </div>
+    </>
   );
 }
