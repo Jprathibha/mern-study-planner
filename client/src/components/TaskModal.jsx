@@ -11,7 +11,7 @@ function toDateInputValue(iso) {
   return `${year}-${month}-${day}`;
 }
 
-export function TaskModal({ open, initialTask, onClose, onSave }) {
+export function TaskModal({ open, initialTask, defaultDueDate = "", onClose, onSave }) {
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
   const [category, setCategory] = useState("Assignment");
@@ -46,14 +46,14 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
       setCourse("");
       setCategory("Assignment");
       setPriority("medium");
-      setDueDate("");
+      setDueDate(defaultDueDate || "");
       setDescription("");
       setSubtasks([]);
     }
     setNewSubtask("");
     setError("");
     setSaving(false);
-  }, [open, initialTask]);
+  }, [open, initialTask, defaultDueDate]);
 
   useEffect(() => {
     if (!open) return;

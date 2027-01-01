@@ -1,4 +1,11 @@
-export function Header({ theme, onToggleTheme, onNewTask }) {
+export function Header({
+  theme,
+  onToggleTheme,
+  onNewTask,
+  timerOpen,
+  timerStatus,
+  onToggleTimer
+}) {
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -11,6 +18,26 @@ export function Header({ theme, onToggleTheme, onNewTask }) {
         </div>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className={`timer-header-btn ${timerStatus?.running ? "is-running" : ""} ${
+              timerOpen ? "is-active" : ""
+            }`}
+            onClick={onToggleTimer}
+            aria-expanded={timerOpen}
+            title="Toggle Pomodoro Focus Timer"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="13" r="8" />
+              <path d="M12 9v4l2.5 1.5M9 2h6M12 2v3" />
+            </svg>
+            <span className="mono">
+              {timerStatus?.running || timerStatus?.isModified
+                ? timerStatus.clock
+                : "Focus"}
+            </span>
+          </button>
+
           <button
             type="button"
             className="icon-btn"

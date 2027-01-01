@@ -56,25 +56,124 @@ router.get("/meta", (_req, res) => {
   res.json({ categories: CATEGORIES, priorities: PRIORITIES });
 });
 
-// GET /api/tasks/stats — dashboard summary counts
+// GET /api/tasks/stats — dashboard summary counts & analytics
 router.get("/stats", async (_req, res, next) => {
   try {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
     const weekLater = new Date(startOfToday.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(startOfToday.getTime() - 6 * 24 * 60 * 60 * 1000);
 
-    const [total, completed, overdue, dueToday, dueThisWeek, byCategory] = await Promise.all([
+    const [
+      total,
+      completed,
+      overdue,
+      dueToday,
+      dueThisWeek,
+      byCategory,
+      byCourse,
+      byPriority,
+      subtaskTotals,
+      recentCompleted
+    ] = await Promise.all([
       Task.countDocuments(),
       Task.countDocuments({ completed: true }),
       Task.countDocuments({ completed: false, dueDate: { $lt: startOfToday } }),
       Task.countDocuments({ completed: false, dueDate: { $gte: startOfToday, $lte: endOfToday } }),
       Task.countDocuments({ completed: false, dueDate: { $gte: startOfToday, $lte: weekLater } }),
       Task.aggregate([
-        { $group: { _id: "$category", count: { $sum: 1 } } },
+        {
+          $group: {
+            _id: "$category",
+            count: { $sum: 1 },
+            completed: { $sum: { $cond: ["$completed", 1, 0] } }
+          }
+        },
         { $sort: { count: -1 } }
-      ])
+      ]),
+      Task.aggregate([
+        {
+          $project: {
+            courseLabel: {
+              $cond: [
+                { $eq: [{ $trim: { input: { $ifNull: ["$course", ""] } } }, ""] },
+                "General",
+                { $trim: { input: "$course" } }
+              ]
+            },
+            completed: 1,
+            isOverdue: {
+              $and: [
+                { $eq: ["$completed", false] },
+                { $ne: ["$dueDate", null] },
+                { $lt: ["$dueDate", startOfToday] }
+              ]
+            }
+          }
+        },
+        {
+          $group: {
+            _id: "$courseLabel",
+            total: { $sum: 1 },
+            completed: { $sum: { $cond: ["$completed", 1, 0] } },
+            overdue: { $sum: { $cond: ["$isOverdue", 1, 0] } }
+          }
+        },
+        { $sort: { total: -1, _id: 1 } }
+      ]),
+      Task.aggregate([
+        {
+          $group: {
+            _id: "$priority",
+            count: { $sum: 1 },
+            completed: { $sum: { $cond: ["$completed", 1, 0] } }
+          }
+        }
+      ]),
+      Task.aggregate([
+        { $unwind: { path: "$subtasks", preserveNullAndEmptyArrays: false } },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            completed: { $sum: { $cond: ["$subtasks.completed", 1, 0] } }
+          }
+        }
+      ]),
+      Task.find({ completed: true, updatedAt: { $gte: sevenDaysAgo } })
+        .select("updatedAt")
+        .lean()
     ]);
+
+    const dayBuckets = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(startOfToday);
+      d.setDate(startOfToday.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+      dayBuckets.push({
+        date: key,
+        label: d.toLocaleDateString(undefined, { weekday: "short" }),
+        count: 0
+      });
+    }
+    const bucketMap = new Map(dayBuckets.map((b) => [b.date, b]));
+    recentCompleted.forEach((item) => {
+      const d = new Date(item.updatedAt);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+      if (bucketMap.has(key)) bucketMap.get(key).count += 1;
+    });
+
+    const priorityMap = new Map(byPriority.map((p) => [p._id, p]));
+    const formattedPriority = ["high", "medium", "low"].map((p) => ({
+      priority: p,
+      count: priorityMap.get(p)?.count || 0,
+      completed: priorityMap.get(p)?.completed || 0
+    }));
 
     res.json({
       total,
@@ -83,7 +182,23 @@ router.get("/stats", async (_req, res, next) => {
       overdue,
       dueToday,
       dueThisWeek,
-      byCategory: byCategory.map((entry) => ({ category: entry._id, count: entry.count }))
+      subtasks: subtaskTotals[0]
+        ? { total: subtaskTotals[0].total, completed: subtaskTotals[0].completed }
+        : { total: 0, completed: 0 },
+      byCategory: byCategory.map((entry) => ({
+        category: entry._id,
+        count: entry.count,
+        completed: entry.completed
+      })),
+      byCourse: byCourse.map((entry) => ({
+        course: entry._id,
+        total: entry.total,
+        completed: entry.completed,
+        pending: entry.total - entry.completed,
+        overdue: entry.overdue
+      })),
+      byPriority: formattedPriority,
+      completedLast7Days: dayBuckets
     });
   } catch (err) {
     next(err);

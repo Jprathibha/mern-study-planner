@@ -12,6 +12,9 @@ import { StatsBar } from "./components/StatsBar.jsx";
 import { TaskFilters } from "./components/TaskFilters.jsx";
 import { TaskCard } from "./components/TaskCard.jsx";
 import { TaskModal } from "./components/TaskModal.jsx";
+import { FocusTimer } from "./components/FocusTimer.jsx";
+import { CalendarView } from "./components/CalendarView.jsx";
+import { AnalyticsView } from "./components/AnalyticsView.jsx";
 
 const DEFAULT_FILTERS = {
   search: "",
@@ -28,7 +31,11 @@ const EMPTY_STATS = {
   overdue: 0,
   dueToday: 0,
   dueThisWeek: 0,
-  byCategory: []
+  subtasks: { total: 0, completed: 0 },
+  byCategory: [],
+  byCourse: [],
+  byPriority: [],
+  completedLast7Days: []
 };
 
 export default function App() {
@@ -42,6 +49,15 @@ export default function App() {
   const [error, setError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  const [defaultDueDate, setDefaultDueDate] = useState("");
+  const [viewMode, setViewMode] = useState("list"); // "list" | "week" | "month"
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [timerStatus, setTimerStatus] = useState({
+    clock: "25:00",
+    running: false,
+    modeLabel: "Focus",
+    isModified: false
+  });
 
   const loadData = useCallback(async (activeFilters) => {
     setError("");
@@ -90,13 +106,15 @@ export default function App() {
     setFilters(DEFAULT_FILTERS);
   };
 
-  const openCreateModal = () => {
+  const openCreateModal = (dueDate = "") => {
     setEditingTask(null);
+    setDefaultDueDate(typeof dueDate === "string" ? dueDate : "");
     setModalOpen(true);
   };
 
   const openEditModal = (task) => {
     setEditingTask(task);
+    setDefaultDueDate("");
     setModalOpen(true);
   };
 
@@ -122,6 +140,7 @@ export default function App() {
     try {
       const updated = await toggleSubtask(taskId, subtaskId, completed);
       setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
+      fetchStats().then(setStats).catch(() => {});
     } catch (err) {
       setError(err.message);
     }
@@ -143,6 +162,16 @@ export default function App() {
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onNewTask={openCreateModal}
+        timerOpen={timerOpen}
+        timerStatus={timerStatus}
+        onToggleTimer={() => setTimerOpen((prev) => !prev)}
+      />
+
+      <FocusTimer
+        open={timerOpen}
+        onClose={() => setTimerOpen(false)}
+        tasks={tasks}
+        onStatusChange={setTimerStatus}
       />
 
       <main className="container main-content">
@@ -159,6 +188,31 @@ export default function App() {
           onReset={handleResetFilters}
         />
 
+        <div className="view-switcher-row">
+          <div className="status-pills" role="group" aria-label="View layout">
+            {[
+              { id: "list", label: "List" },
+              { id: "week", label: "Week" },
+              { id: "month", label: "Month" },
+              { id: "analytics", label: "Analytics" }
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`pill-btn ${viewMode === item.id ? "active" : ""}`}
+                onClick={() => setViewMode(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <span className="view-count mono">
+            {viewMode === "analytics"
+              ? `${stats.total} total`
+              : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+          </span>
+        </div>
+
         {error && (
           <div className="alert alert-error" role="alert">
             <span>{error}</span>
@@ -170,6 +224,16 @@ export default function App() {
 
         {loading ? (
           <div className="empty-state">Loading tasks...</div>
+        ) : viewMode === "analytics" ? (
+          <AnalyticsView stats={stats} onAddTask={openCreateModal} />
+        ) : viewMode !== "list" ? (
+          <CalendarView
+            mode={viewMode}
+            tasks={tasks}
+            onEditTask={openEditModal}
+            onToggleComplete={handleToggleComplete}
+            onAddTaskForDate={openCreateModal}
+          />
         ) : tasks.length === 0 ? (
           <div className="empty-state">
             <h3>No matching tasks yet</h3>
@@ -178,7 +242,7 @@ export default function App() {
                 ? "Add your first assignment, exam, or lab to get started."
                 : "Try adjusting your search or filter selections."}
             </p>
-            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+            <button type="button" className="btn btn-primary" onClick={() => openCreateModal()}>
               Add a Task
             </button>
           </div>
@@ -207,6 +271,7 @@ export default function App() {
       <TaskModal
         open={modalOpen}
         initialTask={editingTask}
+        defaultDueDate={defaultDueDate}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveTask}
       />
