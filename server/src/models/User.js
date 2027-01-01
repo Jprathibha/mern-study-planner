@@ -21,6 +21,16 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password is required"],
       minlength: [6, "Password must be at least 6 characters"],
       select: false
+    },
+    avatar: {
+      type: String,
+      default: ""
+    },
+    bio: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: [200, "Bio cannot exceed 200 characters"]
     }
   },
   {

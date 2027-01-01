@@ -82,6 +82,13 @@ export function fetchMe() {
   return request("/auth/me", {}, { skipAuthRedirect: true });
 }
 
+export function updateProfile(payload) {
+  return request("/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
+}
+
 // Tasks
 export function fetchTasks(params = {}) {
   const query = new URLSearchParams();

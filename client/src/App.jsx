@@ -9,6 +9,7 @@ import {
   saveToken,
   setUnauthorizedHandler,
   toggleSubtask,
+  updateProfile,
   updateTask
 } from "./api.js";
 import { Header } from "./components/Header.jsx";
@@ -21,6 +22,7 @@ import { CalendarView } from "./components/CalendarView.jsx";
 import { AnalyticsView } from "./components/AnalyticsView.jsx";
 import { RemindersPanel } from "./components/RemindersPanel.jsx";
 import { AuthScreen } from "./components/AuthScreen.jsx";
+import { ProfileModal } from "./components/ProfileModal.jsx";
 
 const NOTIF_STORAGE_KEY = "studyflow-last-notif-date";
 
@@ -63,6 +65,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState("list"); // "list" | "week" | "month"
   const [timerOpen, setTimerOpen] = useState(false);
   const [remindersOpen, setRemindersOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [notificationPermission, setNotificationPermission] = useState(() =>
     typeof window !== "undefined" && "Notification" in window
@@ -110,9 +113,16 @@ export default function App() {
     setFilters(DEFAULT_FILTERS);
     setTimerOpen(false);
     setRemindersOpen(false);
+    setProfileOpen(false);
     setModalOpen(false);
     setError("");
   }, []);
+
+  const handleSaveProfile = async (payload) => {
+    const res = await updateProfile(payload);
+    setUser(res.user);
+    showToast("Profile updated!");
+  };
 
   useEffect(() => {
     setUnauthorizedHandler(handleLogout);
@@ -308,7 +318,11 @@ export default function App() {
           setRemindersOpen((prev) => !prev);
         }}
         user={user}
-        onLogout={handleLogout}
+        onOpenProfile={() => {
+          setTimerOpen(false);
+          setRemindersOpen(false);
+          setProfileOpen(true);
+        }}
       />
 
       <FocusTimer
@@ -337,7 +351,9 @@ export default function App() {
         <div className="page-intro">
           <h2>Stay ahead of every <em>deadline</em>.</h2>
           <p>
-            Welcome back, {user.name.split(" ")[0]} — organize assignments, labs, exams, and readings with MongoDB persistence.
+            {user.bio
+              ? `Welcome back, ${user.name.split(" ")[0]} · ${user.bio}`
+              : `Welcome back, ${user.name.split(" ")[0]} — organize assignments, labs, exams, and readings with MongoDB persistence.`}
           </p>
         </div>
 
@@ -435,6 +451,14 @@ export default function App() {
         defaultDueDate={defaultDueDate}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveTask}
+      />
+
+      <ProfileModal
+        open={profileOpen}
+        user={user}
+        onClose={() => setProfileOpen(false)}
+        onSave={handleSaveProfile}
+        onLogout={handleLogout}
       />
     </div>
   );

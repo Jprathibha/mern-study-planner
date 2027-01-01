@@ -9,7 +9,7 @@ export function Header({
   reminderCount,
   onToggleReminders,
   user,
-  onLogout
+  onOpenProfile
 }) {
   const initials = (user?.name || "U")
     .split(" ")
@@ -96,11 +96,18 @@ export function Header({
             <button
               type="button"
               className="user-pill-btn"
-              onClick={onLogout}
-              title={`Signed in as ${user.email} — click to sign out`}
+              onClick={onOpenProfile}
+              title={`Open profile (${user.name})`}
+              aria-label={`Open profile for ${user.name}`}
             >
-              <span className="user-avatar" aria-hidden="true">{initials}</span>
-              <span className="user-logout-label">Sign out</span>
+              <span className="user-avatar" aria-hidden="true">
+                {user.avatar ? (
+                  <img src={user.avatar} alt="" className="user-avatar-img" />
+                ) : (
+                  initials
+                )}
+              </span>
+              <span className="user-logout-label">{user.name.split(" ")[0]}</span>
             </button>
           )}
         </div>
