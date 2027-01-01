@@ -73,8 +73,8 @@ export function Header({
             className={`icon-btn ${bgPickerOpen ? "is-active-icon" : ""}`}
             onClick={onToggleBgPicker}
             aria-expanded={bgPickerOpen}
-            aria-label="Change background"
-            title="Change background"
+            aria-label="Appearance settings"
+            title="Background & text size"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect width="18" height="18" x="3" y="3" rx="3" />

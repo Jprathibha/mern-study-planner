@@ -2391,6 +2391,70 @@ html[data-bg="custom"] .site-footer {
   font-size: 0.72rem;
 }
 
+/* Root Font Size Scaling */
+html[data-font-size="sm"] {
+  font-size: 14.5px;
+}
+
+html[data-font-size="md"] {
+  font-size: 16px;
+}
+
+html[data-font-size="lg"] {
+  font-size: 17.5px;
+}
+
+html[data-font-size="xl"] {
+  font-size: 19px;
+}
+
+.font-size-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.font-size-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.font-size-head .mono {
+  font-size: 0.7rem;
+}
+
+.font-size-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+
+.font-size-btn {
+  padding: 0.35rem 0;
+  font-weight: 600;
+}
+
+.font-preview-sm {
+  font-size: 0.75rem;
+}
+
+.font-preview-md {
+  font-size: 0.85rem;
+}
+
+.font-preview-lg {
+  font-size: 0.96rem;
+}
+
+.font-preview-xl {
+  font-size: 1.06rem;
+}
+
 /* Footer */
 .site-footer {
   padding-block: 1.25rem;

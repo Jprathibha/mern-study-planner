@@ -8,6 +8,13 @@ export const BACKGROUND_PRESETS = [
   { id: "grid", label: "Graph Paper" }
 ];
 
+export const FONT_SIZES = [
+  { id: "sm", label: "S", title: "Small (14.5px)" },
+  { id: "md", label: "M", title: "Default (16px)" },
+  { id: "lg", label: "L", title: "Large (17.5px)" },
+  { id: "xl", label: "XL", title: "Extra Large (19px)" }
+];
+
 function compressWallpaper(dataUrl) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -32,7 +39,14 @@ function compressWallpaper(dataUrl) {
   });
 }
 
-export function BackgroundPicker({ open, onClose, value, onChange }) {
+export function BackgroundPicker({
+  open,
+  onClose,
+  value,
+  onChange,
+  fontSize,
+  onFontSizeChange
+}) {
   const fileInputRef = useRef(null);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -80,8 +94,8 @@ export function BackgroundPicker({ open, onClose, value, onChange }) {
       <div className="bg-picker-card">
         <div className="timer-head">
           <div>
-            <h3>Background</h3>
-            <p className="timer-meta">Personalize your study space</p>
+            <h3>Appearance</h3>
+            <p className="timer-meta">Background &amp; text size</p>
           </div>
           <button
             type="button"
@@ -187,6 +201,28 @@ export function BackgroundPicker({ open, onClose, value, onChange }) {
             </label>
           </div>
         )}
+
+        <div className="font-size-section">
+          <div className="font-size-head">
+            <span>Text Size</span>
+            <span className="mono">{FONT_SIZES.find((s) => s.id === fontSize)?.title || "Default"}</span>
+          </div>
+          <div className="status-pills font-size-pills" role="group" aria-label="Text size">
+            {FONT_SIZES.map((size) => (
+              <button
+                key={size.id}
+                type="button"
+                title={size.title}
+                className={`pill-btn font-size-btn font-preview-${size.id} ${
+                  fontSize === size.id ? "active" : ""
+                }`}
+                onClick={() => onFontSizeChange(size.id)}
+              >
+                {size.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </aside>
   );

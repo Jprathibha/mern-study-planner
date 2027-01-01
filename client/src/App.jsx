@@ -27,7 +27,17 @@ import { BackgroundPicker } from "./components/BackgroundPicker.jsx";
 
 const NOTIF_STORAGE_KEY = "studyflow-last-notif-date";
 const BG_STORAGE_KEY = "studyflow-background";
+const FONT_SIZE_STORAGE_KEY = "studyflow-font-size";
 const DEFAULT_BG = { mode: "solid", customImage: "", blur: 2, dim: 35 };
+
+function loadFontSize() {
+  try {
+    const saved = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+    return ["sm", "md", "lg", "xl"].includes(saved) ? saved : "md";
+  } catch {
+    return "md";
+  }
+}
 
 function loadBackground() {
   try {
@@ -80,6 +90,7 @@ export default function App() {
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [bgPickerOpen, setBgPickerOpen] = useState(false);
   const [bgSettings, setBgSettings] = useState(loadBackground);
+  const [fontSize, setFontSize] = useState(loadFontSize);
   const [profileOpen, setProfileOpen] = useState(false);
   const [toast, setToast] = useState("");
   const [notificationPermission, setNotificationPermission] = useState(() =>
@@ -185,6 +196,17 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute("data-bg", bgSettings.mode);
   }, [bgSettings.mode]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-font-size", fontSize);
+  }, [fontSize]);
+
+  const handleFontSizeChange = (nextSize) => {
+    setFontSize(nextSize);
+    try {
+      localStorage.setItem(FONT_SIZE_STORAGE_KEY, nextSize);
+    } catch {}
+  };
 
   const handleToggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -409,6 +431,8 @@ export default function App() {
         onClose={() => setBgPickerOpen(false)}
         value={bgSettings}
         onChange={handleBackgroundChange}
+        fontSize={fontSize}
+        onFontSizeChange={handleFontSizeChange}
       />
 
       {toast && (
