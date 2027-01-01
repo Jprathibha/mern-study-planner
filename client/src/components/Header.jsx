@@ -4,7 +4,10 @@ export function Header({
   onNewTask,
   timerOpen,
   timerStatus,
-  onToggleTimer
+  onToggleTimer,
+  remindersOpen,
+  reminderCount,
+  onToggleReminders
 }) {
   return (
     <header className="site-header">
@@ -36,6 +39,23 @@ export function Header({
                 ? timerStatus.clock
                 : "Focus"}
             </span>
+          </button>
+
+          <button
+            type="button"
+            className={`icon-btn reminders-bell-btn ${remindersOpen ? "is-active" : ""}`}
+            onClick={onToggleReminders}
+            aria-expanded={remindersOpen}
+            aria-label={`Reminders (${reminderCount} urgent)`}
+            title="Due today & overdue reminders"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            {reminderCount > 0 && (
+              <span className="bell-badge mono">{reminderCount > 9 ? "9+" : reminderCount}</span>
+            )}
           </button>
 
           <button

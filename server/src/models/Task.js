@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 export const CATEGORIES = ["Assignment", "Exam", "Lab", "Project", "Reading", "Personal"];
 export const PRIORITIES = ["low", "medium", "high"];
+export const RECURRENCES = ["none", "daily", "weekly", "monthly"];
 
 const subtaskSchema = new mongoose.Schema({
   title: {
@@ -59,6 +60,14 @@ const taskSchema = new mongoose.Schema(
     completed: {
       type: Boolean,
       default: false
+    },
+    recurrence: {
+      type: String,
+      enum: {
+        values: RECURRENCES,
+        message: "Recurrence must be none, daily, weekly, or monthly"
+      },
+      default: "none"
     },
     subtasks: {
       type: [subtaskSchema],

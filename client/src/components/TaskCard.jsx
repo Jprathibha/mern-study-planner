@@ -148,6 +148,12 @@ export function TaskCard({ task, onToggleComplete, onToggleSubtask, onEdit, onDe
           </svg>
           {due.label}
         </span>
+
+        {task.recurrence && task.recurrence !== "none" && (
+          <span className="badge badge-recur" title={`Repeats ${task.recurrence}`}>
+            ↻ {task.recurrence}
+          </span>
+        )}
       </div>
     </article>
   );

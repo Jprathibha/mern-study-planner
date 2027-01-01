@@ -1,6 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
-import { Task, CATEGORIES, PRIORITIES } from "../models/Task.js";
+import { Task, CATEGORIES, PRIORITIES, RECURRENCES } from "../models/Task.js";
 
 const router = Router();
 
@@ -51,9 +51,22 @@ function sanitizeSubtasks(value) {
     .filter(Boolean);
 }
 
+function computeNextDueDate(currentDueDate, recurrence) {
+  const base = currentDueDate ? new Date(currentDueDate) : new Date();
+  const next = new Date(base);
+  if (recurrence === "daily") {
+    next.setDate(next.getDate() + 1);
+  } else if (recurrence === "weekly") {
+    next.setDate(next.getDate() + 7);
+  } else if (recurrence === "monthly") {
+    next.setMonth(next.getMonth() + 1);
+  }
+  return next;
+}
+
 // GET /api/tasks/meta — enum options for the frontend
 router.get("/meta", (_req, res) => {
-  res.json({ categories: CATEGORIES, priorities: PRIORITIES });
+  res.json({ categories: CATEGORIES, priorities: PRIORITIES, recurrences: RECURRENCES });
 });
 
 // GET /api/tasks/stats — dashboard summary counts & analytics
@@ -292,13 +305,15 @@ router.get("/:id", async (req, res, next) => {
 // POST /api/tasks
 router.post("/", async (req, res, next) => {
   try {
-    const { title, description, course, category, priority, dueDate, subtasks } = req.body;
+    const { title, description, course, category, priority, dueDate, recurrence, subtasks } =
+      req.body;
     const task = await Task.create({
       title,
       description,
       course,
       category,
       priority,
+      recurrence,
       dueDate: parseDueDate(dueDate) ?? null,
       subtasks: sanitizeSubtasks(subtasks) ?? []
     });
@@ -315,8 +330,21 @@ router.patch("/:id", async (req, res, next) => {
       return res.status(400).json({ message: "Invalid task ID" });
     }
 
+    const existing = await Task.findById(req.params.id).lean();
+    if (!existing) {
+      return res.status(404).json({ message: "Task not found" });
+    }
+
     const updates = {};
-    const fields = ["title", "description", "course", "category", "priority", "completed"];
+    const fields = [
+      "title",
+      "description",
+      "course",
+      "category",
+      "priority",
+      "completed",
+      "recurrence"
+    ];
     for (const field of fields) {
       if (req.body[field] !== undefined) {
         updates[field] = req.body[field];
@@ -334,8 +362,32 @@ router.patch("/:id", async (req, res, next) => {
       runValidators: true
     }).lean();
 
-    if (!task) {
-      return res.status(404).json({ message: "Task not found" });
+    // Auto-create next occurrence when a recurring task transitions from pending -> completed
+    let nextTask = null;
+    const becameCompleted = !existing.completed && task.completed === true;
+    if (becameCompleted && task.recurrence && task.recurrence !== "none") {
+      nextTask = await Task.create({
+        title: task.title,
+        description: task.description,
+        course: task.course,
+        category: task.category,
+        priority: task.priority,
+        recurrence: task.recurrence,
+        dueDate: computeNextDueDate(task.dueDate, task.recurrence),
+        completed: false,
+        subtasks: (task.subtasks || []).map((s) => ({ title: s.title, completed: false }))
+      });
+    }
+
+    if (nextTask) {
+      return res.json({
+        ...task,
+        nextTask: {
+          _id: nextTask._id,
+          dueDate: nextTask.dueDate,
+          recurrence: nextTask.recurrence
+        }
+      });
     }
     res.json(task);
   } catch (err) {

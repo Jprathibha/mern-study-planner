@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CATEGORIES, PRIORITIES } from "./TaskFilters.jsx";
+import { CATEGORIES, PRIORITIES, RECURRENCES } from "./TaskFilters.jsx";
 
 function toDateInputValue(iso) {
   if (!iso) return "";
@@ -17,6 +17,7 @@ export function TaskModal({ open, initialTask, defaultDueDate = "", onClose, onS
   const [category, setCategory] = useState("Assignment");
   const [priority, setPriority] = useState("medium");
   const [dueDate, setDueDate] = useState("");
+  const [recurrence, setRecurrence] = useState("none");
   const [description, setDescription] = useState("");
   const [subtasks, setSubtasks] = useState([]);
   const [newSubtask, setNewSubtask] = useState("");
@@ -31,6 +32,7 @@ export function TaskModal({ open, initialTask, defaultDueDate = "", onClose, onS
       setCategory(initialTask.category || "Assignment");
       setPriority(initialTask.priority || "medium");
       setDueDate(toDateInputValue(initialTask.dueDate));
+      setRecurrence(initialTask.recurrence || "none");
       setDescription(initialTask.description || "");
       setSubtasks(
         Array.isArray(initialTask.subtasks)
@@ -47,6 +49,7 @@ export function TaskModal({ open, initialTask, defaultDueDate = "", onClose, onS
       setCategory("Assignment");
       setPriority("medium");
       setDueDate(defaultDueDate || "");
+      setRecurrence("none");
       setDescription("");
       setSubtasks([]);
     }
@@ -110,6 +113,7 @@ export function TaskModal({ open, initialTask, defaultDueDate = "", onClose, onS
         category,
         priority,
         dueDate: dueDate ? new Date(`${dueDate}T23:59:00`).toISOString() : null,
+        recurrence,
         description: description.trim(),
         subtasks: finalSubtasks
       });
@@ -216,6 +220,26 @@ export function TaskModal({ open, initialTask, defaultDueDate = "", onClose, onS
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="task-recurrence">Repeat</label>
+            <select
+              id="task-recurrence"
+              value={recurrence}
+              onChange={(e) => setRecurrence(e.target.value)}
+            >
+              {RECURRENCES.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {recurrence !== "none" && (
+              <span className="field-hint">
+                Completing this task automatically creates the next {recurrence} occurrence with its checklist reset.
+              </span>
+            )}
           </div>
 
           <div className="field">

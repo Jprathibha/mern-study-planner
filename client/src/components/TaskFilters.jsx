@@ -1,5 +1,11 @@
 export const CATEGORIES = ["Assignment", "Exam", "Lab", "Project", "Reading", "Personal"];
 export const PRIORITIES = ["low", "medium", "high"];
+export const RECURRENCES = [
+  { value: "none", label: "Does not repeat" },
+  { value: "daily", label: "Daily" },
+  { value: "weekly", label: "Weekly" },
+  { value: "monthly", label: "Monthly" }
+];
 
 export function TaskFilters({ filters, onChange, onReset }) {
   const hasActiveFilters =

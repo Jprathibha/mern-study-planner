@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createTask,
   deleteTask,
@@ -15,6 +15,9 @@ import { TaskModal } from "./components/TaskModal.jsx";
 import { FocusTimer } from "./components/FocusTimer.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
 import { AnalyticsView } from "./components/AnalyticsView.jsx";
+import { RemindersPanel } from "./components/RemindersPanel.jsx";
+
+const NOTIF_STORAGE_KEY = "studyflow-last-notif-date";
 
 const DEFAULT_FILTERS = {
   search: "",
@@ -52,12 +55,26 @@ export default function App() {
   const [defaultDueDate, setDefaultDueDate] = useState("");
   const [viewMode, setViewMode] = useState("list"); // "list" | "week" | "month"
   const [timerOpen, setTimerOpen] = useState(false);
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const [notificationPermission, setNotificationPermission] = useState(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? Notification.permission
+      : "unsupported"
+  );
   const [timerStatus, setTimerStatus] = useState({
     clock: "25:00",
     running: false,
     modeLabel: "Focus",
     isModified: false
   });
+
+  const showToast = useCallback((message) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === message ? "" : prev));
+    }, 4000);
+  }, []);
 
   const loadData = useCallback(async (activeFilters) => {
     setError("");
@@ -127,9 +144,61 @@ export default function App() {
     await loadData(filters);
   };
 
+  const urgentTasks = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    return tasks
+      .filter((t) => !t.completed && t.dueDate && new Date(t.dueDate) <= todayEnd)
+      .map((t) => ({
+        ...t,
+        isOverdue: new Date(t.dueDate) < todayStart
+      }))
+      .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+  }, [tasks]);
+
+  // Send at most one summary browser notification per day when permitted
+  useEffect(() => {
+    if (loading || notificationPermission !== "granted" || urgentTasks.length === 0) return;
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    try {
+      if (localStorage.getItem(NOTIF_STORAGE_KEY) === todayKey) return;
+      const overdueCount = urgentTasks.filter((t) => t.isOverdue).length;
+      const dueTodayCount = urgentTasks.length - overdueCount;
+      const parts = [];
+      if (overdueCount > 0) parts.push(`${overdueCount} overdue`);
+      if (dueTodayCount > 0) parts.push(`${dueTodayCount} due today`);
+      new Notification("StudyFlow Reminder", {
+        body: `You have ${parts.join(" and ")}.`
+      });
+      localStorage.setItem(NOTIF_STORAGE_KEY, todayKey);
+    } catch {}
+  }, [loading, notificationPermission, urgentTasks]);
+
+  const handleRequestNotificationPermission = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    try {
+      const result = await Notification.requestPermission();
+      setNotificationPermission(result);
+      if (result === "granted") {
+        showToast("Browser reminders enabled!");
+      }
+    } catch {}
+  };
+
   const handleToggleComplete = async (task) => {
     try {
-      await updateTask(task._id, { completed: !task.completed });
+      const updated = await updateTask(task._id, { completed: !task.completed });
+      if (updated?.nextTask) {
+        const nextDate = new Date(updated.nextTask.dueDate).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric"
+        });
+        showToast(
+          `Next ${updated.nextTask.recurrence} occurrence scheduled for ${nextDate}.`
+        );
+      }
       await loadData(filters);
     } catch (err) {
       setError(err.message);
@@ -164,7 +233,16 @@ export default function App() {
         onNewTask={openCreateModal}
         timerOpen={timerOpen}
         timerStatus={timerStatus}
-        onToggleTimer={() => setTimerOpen((prev) => !prev)}
+        onToggleTimer={() => {
+          setRemindersOpen(false);
+          setTimerOpen((prev) => !prev);
+        }}
+        remindersOpen={remindersOpen}
+        reminderCount={urgentTasks.length}
+        onToggleReminders={() => {
+          setTimerOpen(false);
+          setRemindersOpen((prev) => !prev);
+        }}
       />
 
       <FocusTimer
@@ -173,6 +251,21 @@ export default function App() {
         tasks={tasks}
         onStatusChange={setTimerStatus}
       />
+
+      <RemindersPanel
+        open={remindersOpen}
+        onClose={() => setRemindersOpen(false)}
+        urgentTasks={urgentTasks}
+        notificationPermission={notificationPermission}
+        onRequestPermission={handleRequestNotificationPermission}
+        onEditTask={openEditModal}
+      />
+
+      {toast && (
+        <div className="toast-banner" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
 
       <main className="container main-content">
         <div className="page-intro">
