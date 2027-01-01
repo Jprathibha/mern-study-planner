@@ -2207,6 +2207,31 @@ html[data-bg="custom"] .auth-card {
   backdrop-filter: blur(8px);
 }
 
+html[data-bg="custom"] .page-intro {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: var(--radius-lg);
+  padding: 1.15rem 1.4rem;
+  width: fit-content;
+  max-width: 100%;
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-bg="custom"] .view-count {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(8px);
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+html[data-bg="custom"] .site-footer {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(10px);
+}
+
 .custom-bg-layer {
   position: fixed;
   inset: 0;
