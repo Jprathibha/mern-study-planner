@@ -1,21 +1,81 @@
 const API_BASE = "/api";
+const TOKEN_KEY = "studyflow-token";
 
-async function request(path, options = {}) {
+let onUnauthorizedHandler = null;
+
+export function setUnauthorizedHandler(fn) {
+  onUnauthorizedHandler = fn;
+}
+
+export function getStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {}
+}
+
+async function request(path, options = {}, { skipAuthRedirect = false } = {}) {
+  const token = getStoredToken();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers
+  };
+
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers
-    },
-    ...options
+    ...options,
+    headers
   });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && !skipAuthRedirect && onUnauthorizedHandler) {
+      onUnauthorizedHandler();
+    }
     throw new Error(data.message || `Request failed (${res.status})`);
   }
   return data;
 }
 
+// Auth
+export function registerUser(payload) {
+  return request(
+    "/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    },
+    { skipAuthRedirect: true }
+  );
+}
+
+export function loginUser(payload) {
+  return request(
+    "/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    },
+    { skipAuthRedirect: true }
+  );
+}
+
+export function fetchMe() {
+  return request("/auth/me", {}, { skipAuthRedirect: true });
+}
+
+// Tasks
 export function fetchTasks(params = {}) {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {

@@ -7,8 +7,16 @@ export function Header({
   onToggleTimer,
   remindersOpen,
   reminderCount,
-  onToggleReminders
+  onToggleReminders,
+  user,
+  onLogout
 }) {
+  const initials = (user?.name || "U")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -83,6 +91,18 @@ export function Header({
             </svg>
             New Task
           </button>
+
+          {user && (
+            <button
+              type="button"
+              className="user-pill-btn"
+              onClick={onLogout}
+              title={`Signed in as ${user.email} — click to sign out`}
+            >
+              <span className="user-avatar" aria-hidden="true">{initials}</span>
+              <span className="user-logout-label">Sign out</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

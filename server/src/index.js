@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { connectDB } from "./config/db.js";
+import authRouter from "./routes/auth.js";
 import tasksRouter from "./routes/tasks.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
@@ -16,12 +17,16 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
+app.use("/api/auth", authRouter);
 app.use("/api/tasks", tasksRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 async function start() {
   try {
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not set in server/.env");
+    }
     await connectDB();
     app.listen(PORT, () => {
       console.log(`Study Planner API running on http://localhost:${PORT}`);

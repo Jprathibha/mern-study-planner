@@ -2,8 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   createTask,
   deleteTask,
+  fetchMe,
   fetchStats,
   fetchTasks,
+  getStoredToken,
+  saveToken,
+  setUnauthorizedHandler,
   toggleSubtask,
   updateTask
 } from "./api.js";
@@ -16,6 +20,7 @@ import { FocusTimer } from "./components/FocusTimer.jsx";
 import { CalendarView } from "./components/CalendarView.jsx";
 import { AnalyticsView } from "./components/AnalyticsView.jsx";
 import { RemindersPanel } from "./components/RemindersPanel.jsx";
+import { AuthScreen } from "./components/AuthScreen.jsx";
 
 const NOTIF_STORAGE_KEY = "studyflow-last-notif-date";
 
@@ -45,6 +50,8 @@ export default function App() {
   const [theme, setTheme] = useState(() =>
     document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
   );
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(() => Boolean(getStoredToken()));
   const [tasks, setTasks] = useState([]);
   const [stats, setStats] = useState(EMPTY_STATS);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
@@ -95,12 +102,51 @@ export default function App() {
     }
   }, []);
 
+  const handleLogout = useCallback(() => {
+    saveToken("");
+    setUser(null);
+    setTasks([]);
+    setStats(EMPTY_STATS);
+    setFilters(DEFAULT_FILTERS);
+    setTimerOpen(false);
+    setRemindersOpen(false);
+    setModalOpen(false);
+    setError("");
+  }, []);
+
   useEffect(() => {
+    setUnauthorizedHandler(handleLogout);
+    return () => setUnauthorizedHandler(null);
+  }, [handleLogout]);
+
+  useEffect(() => {
+    if (!getStoredToken()) {
+      setAuthChecking(false);
+      return;
+    }
+    fetchMe()
+      .then((res) => setUser(res.user))
+      .catch(() => {
+        saveToken("");
+        setUser(null);
+      })
+      .finally(() => setAuthChecking(false));
+  }, []);
+
+  const handleAuthenticated = (token, nextUser) => {
+    saveToken(token);
+    setUser(nextUser);
+    setLoading(true);
+    setError("");
+  };
+
+  useEffect(() => {
+    if (!user) return;
     const timer = window.setTimeout(() => {
       loadData(filters);
     }, filters.search ? 200 : 0);
     return () => window.clearTimeout(timer);
-  }, [filters, loadData]);
+  }, [user, filters, loadData]);
 
   const handleToggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -225,6 +271,24 @@ export default function App() {
     }
   };
 
+  if (authChecking) {
+    return (
+      <div className="auth-shell">
+        <div className="empty-state">Checking your session...</div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <AuthScreen
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
   return (
     <div className="app-shell">
       <Header
@@ -243,6 +307,8 @@ export default function App() {
           setTimerOpen(false);
           setRemindersOpen((prev) => !prev);
         }}
+        user={user}
+        onLogout={handleLogout}
       />
 
       <FocusTimer
@@ -270,7 +336,9 @@ export default function App() {
       <main className="container main-content">
         <div className="page-intro">
           <h2>Stay ahead of every <em>deadline</em>.</h2>
-          <p>Organize assignments, labs, exams, and readings with MongoDB persistence.</p>
+          <p>
+            Welcome back, {user.name.split(" ")[0]} — organize assignments, labs, exams, and readings with MongoDB persistence.
+          </p>
         </div>
 
         <StatsBar stats={stats} />

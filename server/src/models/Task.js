@@ -19,6 +19,12 @@ const subtaskSchema = new mongoose.Schema({
 
 const taskSchema = new mongoose.Schema(
   {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true
+    },
     title: {
       type: String,
       required: [true, "Task title is required"],
@@ -83,7 +89,7 @@ const taskSchema = new mongoose.Schema(
   }
 );
 
-taskSchema.index({ completed: 1, dueDate: 1 });
-taskSchema.index({ category: 1 });
+taskSchema.index({ user: 1, completed: 1, dueDate: 1 });
+taskSchema.index({ user: 1, category: 1 });
 
 export const Task = mongoose.model("Task", taskSchema);

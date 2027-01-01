@@ -1,8 +1,12 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { Task, CATEGORIES, PRIORITIES, RECURRENCES } from "../models/Task.js";
+import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
+
+// All task endpoints require an authenticated user
+router.use(requireAuth);
 
 const ALLOWED_SORTS = {
   dueDate: { dueDate: 1, createdAt: -1 },
@@ -70,8 +74,10 @@ router.get("/meta", (_req, res) => {
 });
 
 // GET /api/tasks/stats — dashboard summary counts & analytics
-router.get("/stats", async (_req, res, next) => {
+router.get("/stats", async (req, res, next) => {
   try {
+    const userObjectId = new mongoose.Types.ObjectId(req.user.id);
+    const userMatch = { user: userObjectId };
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
@@ -90,12 +96,21 @@ router.get("/stats", async (_req, res, next) => {
       subtaskTotals,
       recentCompleted
     ] = await Promise.all([
-      Task.countDocuments(),
-      Task.countDocuments({ completed: true }),
-      Task.countDocuments({ completed: false, dueDate: { $lt: startOfToday } }),
-      Task.countDocuments({ completed: false, dueDate: { $gte: startOfToday, $lte: endOfToday } }),
-      Task.countDocuments({ completed: false, dueDate: { $gte: startOfToday, $lte: weekLater } }),
+      Task.countDocuments(userMatch),
+      Task.countDocuments({ ...userMatch, completed: true }),
+      Task.countDocuments({ ...userMatch, completed: false, dueDate: { $lt: startOfToday } }),
+      Task.countDocuments({
+        ...userMatch,
+        completed: false,
+        dueDate: { $gte: startOfToday, $lte: endOfToday }
+      }),
+      Task.countDocuments({
+        ...userMatch,
+        completed: false,
+        dueDate: { $gte: startOfToday, $lte: weekLater }
+      }),
       Task.aggregate([
+        { $match: userMatch },
         {
           $group: {
             _id: "$category",
@@ -106,6 +121,7 @@ router.get("/stats", async (_req, res, next) => {
         { $sort: { count: -1 } }
       ]),
       Task.aggregate([
+        { $match: userMatch },
         {
           $project: {
             courseLabel: {
@@ -136,6 +152,7 @@ router.get("/stats", async (_req, res, next) => {
         { $sort: { total: -1, _id: 1 } }
       ]),
       Task.aggregate([
+        { $match: userMatch },
         {
           $group: {
             _id: "$priority",
@@ -145,6 +162,7 @@ router.get("/stats", async (_req, res, next) => {
         }
       ]),
       Task.aggregate([
+        { $match: userMatch },
         { $unwind: { path: "$subtasks", preserveNullAndEmptyArrays: false } },
         {
           $group: {
@@ -154,7 +172,7 @@ router.get("/stats", async (_req, res, next) => {
           }
         }
       ]),
-      Task.find({ completed: true, updatedAt: { $gte: sevenDaysAgo } })
+      Task.find({ ...userMatch, completed: true, updatedAt: { $gte: sevenDaysAgo } })
         .select("updatedAt")
         .lean()
     ]);
@@ -222,7 +240,7 @@ router.get("/stats", async (_req, res, next) => {
 router.get("/", async (req, res, next) => {
   try {
     const { category, status, priority, search, sort = "dueDate" } = req.query;
-    const filter = {};
+    const filter = { user: new mongoose.Types.ObjectId(req.user.id) };
 
     if (category && category !== "all") {
       filter.category = category;
@@ -292,7 +310,7 @@ router.get("/:id", async (req, res, next) => {
     if (!isValidId(req.params.id)) {
       return res.status(400).json({ message: "Invalid task ID" });
     }
-    const task = await Task.findById(req.params.id).lean();
+    const task = await Task.findOne({ _id: req.params.id, user: req.user.id }).lean();
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
     }
@@ -308,6 +326,7 @@ router.post("/", async (req, res, next) => {
     const { title, description, course, category, priority, dueDate, recurrence, subtasks } =
       req.body;
     const task = await Task.create({
+      user: req.user.id,
       title,
       description,
       course,
@@ -330,7 +349,7 @@ router.patch("/:id", async (req, res, next) => {
       return res.status(400).json({ message: "Invalid task ID" });
     }
 
-    const existing = await Task.findById(req.params.id).lean();
+    const existing = await Task.findOne({ _id: req.params.id, user: req.user.id }).lean();
     if (!existing) {
       return res.status(404).json({ message: "Task not found" });
     }
@@ -357,16 +376,21 @@ router.patch("/:id", async (req, res, next) => {
       updates.subtasks = sanitizeSubtasks(req.body.subtasks);
     }
 
-    const task = await Task.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
-      runValidators: true
-    }).lean();
+    const task = await Task.findOneAndUpdate(
+      { _id: req.params.id, user: req.user.id },
+      updates,
+      {
+        new: true,
+        runValidators: true
+      }
+    ).lean();
 
     // Auto-create next occurrence when a recurring task transitions from pending -> completed
     let nextTask = null;
     const becameCompleted = !existing.completed && task.completed === true;
     if (becameCompleted && task.recurrence && task.recurrence !== "none") {
       nextTask = await Task.create({
+        user: task.user,
         title: task.title,
         description: task.description,
         course: task.course,
@@ -416,7 +440,7 @@ router.patch("/:id/subtasks/:subtaskId", async (req, res, next) => {
     }
 
     const task = await Task.findOneAndUpdate(
-      { _id: id, "subtasks._id": subtaskId },
+      { _id: id, user: req.user.id, "subtasks._id": subtaskId },
       { $set: setUpdates },
       { new: true, runValidators: true }
     ).lean();
@@ -436,7 +460,10 @@ router.delete("/:id", async (req, res, next) => {
     if (!isValidId(req.params.id)) {
       return res.status(400).json({ message: "Invalid task ID" });
     }
-    const deleted = await Task.findByIdAndDelete(req.params.id).lean();
+    const deleted = await Task.findOneAndDelete({
+      _id: req.params.id,
+      user: req.user.id
+    }).lean();
     if (!deleted) {
       return res.status(404).json({ message: "Task not found" });
     }
