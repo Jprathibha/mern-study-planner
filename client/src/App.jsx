@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { createTask, deleteTask, fetchStats, fetchTasks, updateTask } from "./api.js";
+import {
+  createTask,
+  deleteTask,
+  fetchStats,
+  fetchTasks,
+  toggleSubtask,
+  updateTask
+} from "./api.js";
 import { Header } from "./components/Header.jsx";
 import { StatsBar } from "./components/StatsBar.jsx";
 import { TaskFilters } from "./components/TaskFilters.jsx";
@@ -111,6 +118,15 @@ export default function App() {
     }
   };
 
+  const handleToggleSubtask = async (taskId, subtaskId, completed) => {
+    try {
+      const updated = await toggleSubtask(taskId, subtaskId, completed);
+      setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleDeleteTask = async (task) => {
     if (!window.confirm(`Delete "${task.title}"?`)) return;
     try {
@@ -173,6 +189,7 @@ export default function App() {
                 key={task._id}
                 task={task}
                 onToggleComplete={handleToggleComplete}
+                onToggleSubtask={handleToggleSubtask}
                 onEdit={openEditModal}
                 onDelete={handleDeleteTask}
               />

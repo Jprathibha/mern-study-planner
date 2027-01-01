@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 function formatDueInfo(dueDate, completed) {
   if (!dueDate) return { label: "No deadline", state: "none" };
 
@@ -26,8 +28,12 @@ function formatDueInfo(dueDate, completed) {
   return { label: formatted, state: "normal" };
 }
 
-export function TaskCard({ task, onToggleComplete, onEdit, onDelete }) {
+export function TaskCard({ task, onToggleComplete, onToggleSubtask, onEdit, onDelete }) {
+  const [expanded, setExpanded] = useState(false);
   const due = formatDueInfo(task.dueDate, task.completed);
+  const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+  const doneCount = subtasks.filter((s) => s.completed).length;
+  const subPct = subtasks.length > 0 ? Math.round((doneCount / subtasks.length) * 100) : 0;
 
   return (
     <article className={`task-card ${task.completed ? "is-completed" : ""} due-${due.state}`}>
@@ -87,6 +93,52 @@ export function TaskCard({ task, onToggleComplete, onEdit, onDelete }) {
 
       <h3 className="task-title">{task.title}</h3>
       {task.description && <p className="task-desc">{task.description}</p>}
+
+      {subtasks.length > 0 && (
+        <div className="card-subtasks">
+          <button
+            type="button"
+            className="subtask-toggle-btn"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+          >
+            <span className="subtask-summary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 11 3 3L22 4" />
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+              </svg>
+              <span>Checklist</span>
+              <span className="mono">{doneCount}/{subtasks.length}</span>
+            </span>
+            <span className="subtask-chevron" aria-hidden="true">
+              {expanded ? "▲" : "▼"}
+            </span>
+          </button>
+
+          <div className="subtask-progress-track" aria-hidden="true">
+            <div className="subtask-progress-fill" style={{ width: `${subPct}%` }} />
+          </div>
+
+          {expanded && (
+            <ul className="card-subtask-list">
+              {subtasks.map((sub) => (
+                <li key={sub._id}>
+                  <label className="subtask-check-label">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(sub.completed)}
+                      onChange={() => onToggleSubtask(task._id, sub._id, !sub.completed)}
+                    />
+                    <span className={sub.completed ? "subtask-done" : ""}>
+                      {sub.title}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="task-footer">
         <span className={`due-chip due-chip-${due.state}`}>

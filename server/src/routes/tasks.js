@@ -31,6 +31,26 @@ function parseDueDate(value) {
   return parsed;
 }
 
+function sanitizeSubtasks(value) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    const err = new Error("Subtasks must be an array");
+    err.status = 400;
+    throw err;
+  }
+  return value
+    .map((item) => {
+      const title = typeof item?.title === "string" ? item.title.trim() : "";
+      if (!title) return null;
+      const clean = { title, completed: Boolean(item.completed) };
+      if (item._id && isValidId(item._id)) {
+        clean._id = item._id;
+      }
+      return clean;
+    })
+    .filter(Boolean);
+}
+
 // GET /api/tasks/meta — enum options for the frontend
 router.get("/meta", (_req, res) => {
   res.json({ categories: CATEGORIES, priorities: PRIORITIES });
@@ -157,14 +177,15 @@ router.get("/:id", async (req, res, next) => {
 // POST /api/tasks
 router.post("/", async (req, res, next) => {
   try {
-    const { title, description, course, category, priority, dueDate } = req.body;
+    const { title, description, course, category, priority, dueDate, subtasks } = req.body;
     const task = await Task.create({
       title,
       description,
       course,
       category,
       priority,
-      dueDate: parseDueDate(dueDate) ?? null
+      dueDate: parseDueDate(dueDate) ?? null,
+      subtasks: sanitizeSubtasks(subtasks) ?? []
     });
     res.status(201).json(task);
   } catch (err) {
@@ -189,6 +210,9 @@ router.patch("/:id", async (req, res, next) => {
     if (req.body.dueDate !== undefined) {
       updates.dueDate = parseDueDate(req.body.dueDate);
     }
+    if (req.body.subtasks !== undefined) {
+      updates.subtasks = sanitizeSubtasks(req.body.subtasks);
+    }
 
     const task = await Task.findByIdAndUpdate(req.params.id, updates, {
       new: true,
@@ -197,6 +221,41 @@ router.patch("/:id", async (req, res, next) => {
 
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
+    }
+    res.json(task);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/tasks/:id/subtasks/:subtaskId — toggle or update a single subtask
+router.patch("/:id/subtasks/:subtaskId", async (req, res, next) => {
+  try {
+    const { id, subtaskId } = req.params;
+    if (!isValidId(id) || !isValidId(subtaskId)) {
+      return res.status(400).json({ message: "Invalid task or subtask ID" });
+    }
+
+    const setUpdates = {};
+    if (req.body.completed !== undefined) {
+      setUpdates["subtasks.$.completed"] = Boolean(req.body.completed);
+    }
+    if (typeof req.body.title === "string" && req.body.title.trim()) {
+      setUpdates["subtasks.$.title"] = req.body.title.trim();
+    }
+
+    if (Object.keys(setUpdates).length === 0) {
+      return res.status(400).json({ message: "No valid subtask fields to update" });
+    }
+
+    const task = await Task.findOneAndUpdate(
+      { _id: id, "subtasks._id": subtaskId },
+      { $set: setUpdates },
+      { new: true, runValidators: true }
+    ).lean();
+
+    if (!task) {
+      return res.status(404).json({ message: "Task or subtask not found" });
     }
     res.json(task);
   } catch (err) {

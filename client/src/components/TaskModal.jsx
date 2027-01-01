@@ -18,6 +18,8 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
   const [priority, setPriority] = useState("medium");
   const [dueDate, setDueDate] = useState("");
   const [description, setDescription] = useState("");
+  const [subtasks, setSubtasks] = useState([]);
+  const [newSubtask, setNewSubtask] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -30,6 +32,15 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
       setPriority(initialTask.priority || "medium");
       setDueDate(toDateInputValue(initialTask.dueDate));
       setDescription(initialTask.description || "");
+      setSubtasks(
+        Array.isArray(initialTask.subtasks)
+          ? initialTask.subtasks.map((s) => ({
+              _id: s._id,
+              title: s.title,
+              completed: Boolean(s.completed)
+            }))
+          : []
+      );
     } else {
       setTitle("");
       setCourse("");
@@ -37,7 +48,9 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
       setPriority("medium");
       setDueDate("");
       setDescription("");
+      setSubtasks([]);
     }
+    setNewSubtask("");
     setError("");
     setSaving(false);
   }, [open, initialTask]);
@@ -53,6 +66,29 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
 
   if (!open) return null;
 
+  const handleAddSubtask = () => {
+    const trimmed = newSubtask.trim();
+    if (!trimmed) return;
+    if (subtasks.length >= 50) {
+      setError("A task cannot have more than 50 subtasks.");
+      return;
+    }
+    setSubtasks((prev) => [...prev, { title: trimmed, completed: false }]);
+    setNewSubtask("");
+  };
+
+  const handleToggleSubtaskDraft = (index) => {
+    setSubtasks((prev) =>
+      prev.map((item, idx) =>
+        idx === index ? { ...item, completed: !item.completed } : item
+      )
+    );
+  };
+
+  const handleRemoveSubtask = (index) => {
+    setSubtasks((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmedTitle = title.trim();
@@ -60,6 +96,10 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
       setError("Please enter a task title.");
       return;
     }
+
+    const finalSubtasks = newSubtask.trim()
+      ? [...subtasks, { title: newSubtask.trim(), completed: false }]
+      : subtasks;
 
     setSaving(true);
     setError("");
@@ -70,7 +110,8 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
         category,
         priority,
         dueDate: dueDate ? new Date(`${dueDate}T23:59:00`).toISOString() : null,
-        description: description.trim()
+        description: description.trim(),
+        subtasks: finalSubtasks
       });
       onClose();
     } catch (err) {
@@ -187,6 +228,63 @@ export function TaskModal({ open, initialTask, onClose, onSave }) {
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
             />
+          </div>
+
+          <div className="field">
+            <label htmlFor="subtask-input">
+              Subtasks / Checklist {subtasks.length > 0 && `(${subtasks.length})`}
+            </label>
+            <div className="subtask-input-row">
+              <input
+                id="subtask-input"
+                type="text"
+                placeholder="Add a step and press Enter..."
+                value={newSubtask}
+                onChange={(e) => setNewSubtask(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddSubtask();
+                  }
+                }}
+                maxLength={140}
+              />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleAddSubtask}
+              >
+                Add
+              </button>
+            </div>
+
+            {subtasks.length > 0 && (
+              <ul className="modal-subtask-list">
+                {subtasks.map((item, idx) => (
+                  <li key={item._id || `draft-${idx}`} className="modal-subtask-item">
+                    <label className="subtask-check-label">
+                      <input
+                        type="checkbox"
+                        checked={item.completed}
+                        onChange={() => handleToggleSubtaskDraft(idx)}
+                      />
+                      <span className={item.completed ? "subtask-done" : ""}>
+                        {item.title}
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      className="subtask-remove-btn"
+                      onClick={() => handleRemoveSubtask(idx)}
+                      aria-label={`Remove subtask "${item.title}"`}
+                      title="Remove subtask"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="modal-actions">

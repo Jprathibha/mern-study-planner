@@ -3,6 +3,19 @@ import mongoose from "mongoose";
 export const CATEGORIES = ["Assignment", "Exam", "Lab", "Project", "Reading", "Personal"];
 export const PRIORITIES = ["low", "medium", "high"];
 
+const subtaskSchema = new mongoose.Schema({
+  title: {
+    type: String,
+    required: [true, "Subtask title is required"],
+    trim: true,
+    maxlength: [140, "Subtask cannot exceed 140 characters"]
+  },
+  completed: {
+    type: Boolean,
+    default: false
+  }
+});
+
 const taskSchema = new mongoose.Schema(
   {
     title: {
@@ -46,6 +59,14 @@ const taskSchema = new mongoose.Schema(
     completed: {
       type: Boolean,
       default: false
+    },
+    subtasks: {
+      type: [subtaskSchema],
+      default: [],
+      validate: {
+        validator: (arr) => arr.length <= 50,
+        message: "A task cannot have more than 50 subtasks"
+      }
     }
   },
   {

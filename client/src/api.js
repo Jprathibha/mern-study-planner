@@ -50,3 +50,10 @@ export function deleteTask(id) {
     method: "DELETE"
   });
 }
+
+export function toggleSubtask(taskId, subtaskId, completed) {
+  return request(`/tasks/${taskId}/subtasks/${subtaskId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ completed })
+  });
+}
